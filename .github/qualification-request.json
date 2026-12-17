@@ -1,0 +1,6 @@
+{
+  "schema": "ort-native-qualification-request-v1",
+  "request_id": "arm64-o3-first",
+  "ort_commit": "402979ac1bef89dcd55add41eaa7277c407599eb",
+  "publish_binaries": false
+}
