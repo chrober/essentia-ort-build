@@ -1,0 +1,7 @@
+{
+  "schema": "ort-scanner-qualification-request-v1",
+  "request_id": "arm64-scanner-first",
+  "ort_commit": "402979ac1bef89dcd55add41eaa7277c407599eb",
+  "scanner_commit": "3935b35b56366af6d9f004d8031ae6c7c8b34b9b",
+  "publish_binaries": false
+}
