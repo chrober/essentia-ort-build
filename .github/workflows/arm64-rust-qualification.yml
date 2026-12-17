@@ -1,0 +1,72 @@
+name: ARM64 relocated SDK and Rust scanner qualification
+on:
+  push:
+    branches: [feat/arm64-o3-sdk]
+    paths:
+      - '.github/scanner-qualification-request.json'
+permissions:
+  contents: read
+concurrency:
+  group: arm64-o3-scanner-qualification
+  cancel-in-progress: false
+jobs:
+  arm64:
+    if: github.event.repository.private == false && github.run_attempt == 1
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Validate explicit public scanner request
+        run: |
+          set -euo pipefail
+          test "$(uname -m)" = aarch64
+          python3 -B - <<'PY'
+          import json
+          from pathlib import Path
+          expected = {"schema": "ort-scanner-qualification-request-v1", "request_id": "arm64-scanner-first", "ort_commit": "402979ac1bef89dcd55add41eaa7277c407599eb", "scanner_commit": "3935b35b56366af6d9f004d8031ae6c7c8b34b9b", "publish_binaries": False}
+          if json.loads(Path(".github/scanner-qualification-request.json").read_text()) != expected:
+              raise SystemExit("Incorrect qualification request")
+          PY
+          python3 -B tests/test_contract.py
+      - uses: actions/checkout@v4
+        with:
+          repository: microsoft/onnxruntime
+          ref: 402979ac1bef89dcd55add41eaa7277c407599eb
+          path: upstream
+          submodules: recursive
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: chrober/essentia-analyser
+          ref: 3935b35b56366af6d9f004d8031ae6c7c8b34b9b
+          path: analyser
+          persist-credentials: false
+      - name: Prepare public ARM64 native and Rust builders
+        run: |
+          set -euo pipefail
+          docker build --platform linux/arm64 -f docker/arm64/Dockerfile -t ort-arm64-builder:local docker/arm64
+          docker build --platform linux/arm64 -f docker/arm64-rust/Dockerfile -t ort-arm64-rust:local docker/arm64-rust
+          test "$(docker image inspect --format '{{.Architecture}}' ort-arm64-rust:local)" = arm64
+      - name: Build native SDK once and qualify relocated Rust consumer
+        run: |
+          set -euo pipefail
+          out="$RUNNER_TEMP/ort-scanner-qualification"
+          mkdir "$out"
+          docker run --rm \
+            -v "$PWD:/work:ro" -v "$PWD/upstream:/ort-src:ro" \
+            -v "$PWD/analyser:/scanner:ro" -v "$out:/out" \
+            ort-arm64-rust:local bash -ec '
+              set -euo pipefail
+              git config --global --add safe.directory /ort-src
+              git config --global --add safe.directory /scanner
+              test "$(git -C /scanner rev-parse HEAD)" = 3935b35b56366af6d9f004d8031ae6c7c8b34b9b
+              rustc -Vv
+              cargo -V
+              dpkg-query -W
+              python3 -B /work/scripts/build-arm64.py --source /ort-src --build /out/native --jobs 3
+              python3 -B /work/tests/qualify-runtime.py --source /ort-src --build /out/native --output /out/probe
+              python3 -B /work/scripts/qualify-scanner.py --source /ort-src --native /out/native --scanner /scanner --probe /out/probe --output /out/consumer
+            '
+      # No artifact publication; both native and Rust candidate remain on runner.
