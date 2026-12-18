@@ -1,6 +1,6 @@
 {
   "schema": "ort-scanner-qualification-request-v1",
-  "request_id": "arm64-notice-review",
+  "request_id": "arm64-development-artifacts",
   "ort_commit": "402979ac1bef89dcd55add41eaa7277c407599eb",
   "scanner_commit": "cae756f8a460e78f4070b9886f8141d8d0f5ac7d",
   "publish_binaries": false
