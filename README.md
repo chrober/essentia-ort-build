@@ -32,3 +32,12 @@ Own build and test code is MIT-licensed (see LICENSE). Third-party software reta
 ## Source origin
 
 This is a new, narrow implementation of the ARM64 O3 build policy. Public upstream ONNX Runtime and XNNPACK sources are fetched directly from their pinned revisions. No private Git history, private artifact, credentials, PGO training files or historical research records are imported.
+
+
+## Rust consumer and candidate packaging
+
+The public ARM64 workflow run [50243004643](https://github.com/chrober/essentia-ort-build/actions/runs/50243004643) passed the actual scanner's 127 Rust tests, including synthetic CPU/XNNPACK inference and distinct candidate database fingerprints. Its test and release links each used 76 static library directives from the relocated SDK. This is compile/runtime qualification on the CI runner, not target device or distribution approval.
+
+The next gate builds a **Rust-specific** candidate from exactly the archive paths resolved by the final linker rather than shipping every CMake-generated library. It preserves the `Release/_deps` layout and ordered link evidence for the pinned ort-sys 2.0.0-rc.14 consumer, creates a local tar.gz with a hash inventory, and repeats a synthetic Rust test and release build with a fresh Cargo target using the extracted package. It also reports ELF symbol versions for later target compatibility checks. It is not a generic C/C++ SDK.
+
+The candidate includes collected root and nested upstream licence/notice files, upstream dependency URL/checksum pins, and conservative compiler-input evidence (including headers from Ninja's dependency log). These are inputs to a distribution review, not a complete SBOM or a determination that every notice or corresponding-source obligation is satisfied. No SDK binary, scanner, source archive or cache is uploaded by this qualification workflow. Publication remains a separate explicit gate.
