@@ -41,3 +41,11 @@ Eigen's pinned COPYING.README identifies primary MPL-2.0 with compatible third-p
 4. Isolated Pi test using existing verified worker, separate DB, fixed 2 workers, ORT/XNNPACK one thread, batch one. Compare CPU and XNNPACK scores and verify scan provenance, incremental skip and bounded errors. Admission of historical data is separate.
 
 No default branch changes, no publication and no further private build authorization.
+
+## Qualification update — run 50256791135
+
+Job 155005271948 completed successfully at 2026-12-18 09:10:33 UTC. Consumer cae756f8a460e78f4070b9886f8141d8d0f5ac7d; 127/127 Rust tests and 1/1 replay test passed. SDK_PACKAGE_REPLAY_PASS; 76 unique archives and 76 static directives, 135986448 payload bytes, 28232498 compressed bytes. SDK SHA256 9849eaafe01c0736f42010484fa8d9cd1f54f204cbb40d34da1953c699ccb5eb. Scanner SHA256 unchanged: 3ed24311fa9cbcd0a1d3f5bb4ede5e9c6872971cf4a6848000be12b820b855fd.
+
+The corrected collector reports 16 pinned dependency trees, 45 dependency notice entries and 14 ORT notice entries. KleidiAI: zero observed compiler inputs, 343 configured translation units, 10 notices; Mp11: 27 observed inputs, one notice; Eigen: 369 observed inputs, seven notices. This supersedes the earlier combined compiler-input interpretation. Counts are not proof of licence completeness. The run explicitly reports distribution_approved=false and the artifact API returns an empty list. No package is available for independent inspection or reuse.
+
+Next packaging run should preserve exact source and notice evidence and the qualified SDK, subject to the distribution gate. Before rebuilding native code, obtain locked ARM64 Cargo metadata and feature/dependency graph using the exact scanner build features, distinguish build/dev dependencies from runtime dependencies, collect crate licence texts, and inspect bundled SQLite and any TLS linkage. Check Eigen source retrieval and build modifications. Keep the worker, models and private data outside the SDK/scanner packages. No additional performance experiment is needed.
