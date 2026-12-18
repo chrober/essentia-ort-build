@@ -15,8 +15,35 @@ def load(name, path):
 
 b = load("build_arm64", "scripts/build-arm64.py")
 q = load("qualify_runtime", "tests/qualify-runtime.py")
+pkg = load("package_sdk", "scripts/package-sdk-candidate.py")
 
 class Contract(unittest.TestCase):
+    def test_package_roundtrip_and_notice_inventory(self):
+        import tarfile
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            source = root / "source"
+            source.mkdir()
+            (source / "LICENSE").write_text("fixture licence")
+            (source / "ThirdPartyNotices.txt").write_text("fixture notices")
+            (source / "nested").mkdir()
+            (source / "nested" / "COPYING.MPL2").write_text("fixture nested licence")
+            (source / "nested" / "unrelated.bin").write_bytes(b"not a notice")
+            dest = root / "package"
+            records = pkg.notices(source, dest)
+            self.assertEqual({r["path"] for r in records},
+                             {"LICENSE", "ThirdPartyNotices.txt", "nested/COPYING.MPL2"})
+            archive = root / "candidate.tar.gz"
+            pkg.archive_tree(dest, archive)
+            unpacked = root / "unpacked"
+            unpacked.mkdir()
+            with tarfile.open(archive, "r:gz") as tar:
+                tar.extractall(unpacked, filter="data")
+            self.assertEqual(pkg.sha(dest / "LICENSE"), pkg.sha(unpacked / "LICENSE"))
+            self.assertFalse((unpacked / "nested" / "unrelated.bin").exists())
+            with self.assertRaises(RuntimeError):
+                pkg.copy_checked(source / "LICENSE", root / "wrong", "0" * 64)
+
     def test_release_policy(self):
         cache = dict(b.DEFINES, CMAKE_BUILD_TYPE="Release",
                      CMAKE_C_FLAGS_RELEASE="-O3 -DNDEBUG", CMAKE_CXX_FLAGS_RELEASE="-O3 -DNDEBUG")
