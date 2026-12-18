@@ -25,7 +25,7 @@ jobs:
           python3 -B - <<'PY'
           import json
           from pathlib import Path
-          expected = {"schema": "ort-scanner-qualification-request-v1", "request_id": "arm64-sdk-package-replay", "ort_commit": "402979ac1bef89dcd55add41eaa7277c407599eb", "scanner_commit": "cae756f8a460e78f4070b9886f8141d8d0f5ac7d", "publish_binaries": False}
+          expected = {"schema": "ort-scanner-qualification-request-v1", "request_id": "arm64-notice-review", "ort_commit": "402979ac1bef89dcd55add41eaa7277c407599eb", "scanner_commit": "cae756f8a460e78f4070b9886f8141d8d0f5ac7d", "publish_binaries": False}
           if json.loads(Path(".github/scanner-qualification-request.json").read_text()) != expected:
               raise SystemExit("Incorrect qualification request")
           PY
