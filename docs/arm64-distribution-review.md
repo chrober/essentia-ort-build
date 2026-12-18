@@ -1,0 +1,43 @@
+# ARM64 candidate distribution review — 2026-12-18
+
+## Qualified technical baseline
+
+Run 50247822319, job 154975609439, producer revision 2cf84574a1da442ad74343adb49c7f3115f80394, consumer cae756f8a460e78f4070b9886f8141d8d0f5ac7d. 127/127 Rust tests, fresh package replay 1/1 synthetic Conv test, 76 ordered and 76 unique native archives. Native archive payload 135986448 bytes, candidate tar.gz 28038830 bytes SHA256 e87159c71a997c9043c710ac3256208cd0536686fd4b574efc0e066109f5ed2d. Scanner SHA256 3ed24311fa9cbcd0a1d3f5bb4ede5e9c6872971cf4a6848000be12b820b855fd, identical to previous qualified release and replay. Compile-only: no downloadable artifact exists.
+
+ELF version requirements: GLIBC through 2.39, GLIBCXX through 3.4.31, CXXABI through 1.3.15, GCC through 4.2.0. Exact version requirements grouped by the five needed shared libraries are in the log. CI runtime success is not target runtime qualification.
+
+## Native review scope
+
+The compiler evidence in that run combined configured translation units with Ninja-recorded dependencies; it is conservative and does not prove each input is in a final linked object. The new collector separates those measures and records existing build-observed files by relative path and SHA256. Include header-only dependencies in the review even when no archive of their own is linked.
+
+| Source tree | Previous compiler-input count | Review |
+|---|---:|---|
+| abseil_cpp |446|Apache-2.0 root licence; nested code review|
+| date |0|Fetched, no observed input in previous evidence; retain notice|
+| eigen3 |369|MPL-2.0 and compatible third-party licences; source availability|
+| flatbuffers |93|Apache-2.0 and nested notices|
+| fxdiv |1|Retain upstream licence|
+| googlexnnpack |1078|BSD-3-Clause and applicable notices|
+| gsl |10|Retain upstream and nested notices|
+| kleidiai |343|Do not infer exclusion solely from CMake switch; previous collector missed LICENSES/Apache-2.0.txt and LICENSES/BSD-3-Clause.txt|
+| mp11 |27|Boost-1.0; standalone archive omits referenced text|
+| nlohmann_json |45|Retain upstream and nested notices|
+| onnx |156|Apache-2.0, NOTICE|
+| protobuf |664|Retain upstream and nested notices including utf8_range|
+| pthreadpool |9|Retain upstream licence|
+| pytorch_cpuinfo |25|Retain upstream and nested notices|
+| re2 |39|Retain upstream licence|
+| safeint |1|Retain upstream and nested notices|
+
+All archive source URL/checksum pins are in the exact ORT cmake/deps.txt. The pinned KleidiAI v1.30.0 source tree (74b1a12d3620c89dae4766de640e064952000f4d) has both licence files in LICENSES. Mp11 boost-1.82.0 header include/boost/mp11.hpp explicitly references Boost Software License 1.0; the matching superproject licence file at https://github.com/boostorg/boost/blob/boost-1.82.0/LICENSE_1_0.txt has Git blob 36b7cd93cdfbac762f5be4c6ce276df2ea6305c2. This verbatim text is retained in third-party/boost/LICENSE_1_0.txt and hash-checked. The revised package collector captures LICENSES directory texts and REUSE .license files, requires the KleidiAI files, adds the Boost text, requires pins and notices for observed/configured inputs and emits SOURCE-AVAILABILITY.md. New tests cover these cases. No new native build requested solely for this correction; tests still need execution.
+
+Eigen's pinned COPYING.README identifies primary MPL-2.0 with compatible third-party files. MPL section 3.2 requires informing recipients of executable form how to obtain applicable source code form. See https://www.mozilla.org/en-US/MPL/2.0/ and https://www.mozilla.org/en-US/MPL/2.0/FAQ/. Pinned upstream archive URL and SHA1 are evidence, not proof of actual source availability or absence of modifications. Verify upstream archive retrieval, actual build-time modifications and source delivery before release. Do not blanket-label SDK MIT.
+
+## Open release gates
+
+1. Read-only target ABI preflight against exact ELF needs; real target launch and Conv/real audio still required.
+2. Run the updated collector and tests, verify exact compiler input/notice inventory, upstream source availability and any local patches. Review nested licences including ORT submodules and protobuf dependencies. Review actual Rust/Cargo/runtime dependencies separately for a scanner binary, not as though they were part of the native SDK.
+3. Explicit distribution decision for the actual reviewed package. Keep licence and source notice evidence with the SDK and scanner. No native Essentia/FFmpeg worker, music model or user data in this public package. No private artifact reuse or blanket approval of past packages.
+4. Isolated Pi test using existing verified worker, separate DB, fixed 2 workers, ORT/XNNPACK one thread, batch one. Compare CPU and XNNPACK scores and verify scan provenance, incremental skip and bounded errors. Admission of historical data is separate.
+
+No default branch changes, no publication and no further private build authorization.
