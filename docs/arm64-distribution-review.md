@@ -49,3 +49,35 @@ Job 155005271948 completed successfully at 2026-12-18 09:10:33 UTC. Consumer cae
 The corrected collector reports 16 pinned dependency trees, 45 dependency notice entries and 14 ORT notice entries. KleidiAI: zero observed compiler inputs, 343 configured translation units, 10 notices; Mp11: 27 observed inputs, one notice; Eigen: 369 observed inputs, seven notices. This supersedes the earlier combined compiler-input interpretation. Counts are not proof of licence completeness. The run explicitly reports distribution_approved=false and the artifact API returns an empty list. No package is available for independent inspection or reuse.
 
 Next packaging run should preserve exact source and notice evidence and the qualified SDK, subject to the distribution gate. Before rebuilding native code, obtain locked ARM64 Cargo metadata and feature/dependency graph using the exact scanner build features, distinguish build/dev dependencies from runtime dependencies, collect crate licence texts, and inspect bundled SQLite and any TLS linkage. Check Eigen source retrieval and build modifications. Keep the worker, models and private data outside the SDK/scanner packages. No additional performance experiment is needed.
+
+## Subsequent development upload and remediation — 2026-12-18
+
+Run 50265288660 succeeded at source da8894b6eb3b31159997af0cfaffb616e5630697 and reproduced the same scanner SHA256
+`3ed24311fa9cbcd0a1d3f5bb4ede5e9c6872971cf4a6848000be12b820b855fd`
+and SDK candidate SHA256
+`9849eaafe01c0736f42010484fa8d9cd1f54f204cbb40d34da1953c699ccb5eb`.
+The run uploaded development artifacts 17215582692 (scanner, retention 14 days)
+and 17215383753 (SDK, retention 30 days), although the request and
+candidate manifests still say `publish_binaries=false` and
+`distribution_approved=false`.
+
+**Review finding:** A downloadable Actions artifact in a public repository
+is not exempt from distribution obligations merely because its name contains
+"development" or no GitHub Release was created. The scanner artifact contained
+native SDK source notices, but not the complete locked Rust crate notice inventory
+or a separately reviewed bundled SQLite notice; actual Eigen source-availability
+obligations also remain open. Thus the upload was premature relative to this
+project's explicit pre-publication policy. Workflow artifact-upload steps were
+removed in commit d7114e653e27ab14eaefe0eff58344057d0a5781, and
+a source-level regression check was added. These corrective commits do **not**
+remove the already-uploaded artifacts. Delete both artifacts through the
+GitHub Actions run UI/API if the owner wishes to withdraw these publicly accessible
+copies; their absence should be verified before treating the incident as closed.
+No new native SDK rebuild is needed to address this review.
+
+The standalone Rust licence inventory from analyser run 50264614152 is useful
+review evidence and remains valid. It lists 101 package records on the
+XNNPACK ARM64 target, but does not prove which native/static library code was
+actually embedded. Do not equate complete Cargo-declared licence strings with
+a complete binary distribution notice set. The outstanding work is inspection,
+packaging and exact-source verification, not more speed benchmarking.
