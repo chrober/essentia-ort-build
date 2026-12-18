@@ -70,29 +70,6 @@ jobs:
               python3 -B /work/scripts/qualify-scanner.py --source /ort-src --native /out/native --scanner /scanner --probe /out/probe --output /out/consumer
               python3 -B /work/scripts/package-sdk-candidate.py --source /ort-src --native /out/native --consumer /out/consumer --scanner /scanner --probe /out/probe --output /out/package
             '
-      - name: Stage qualified development artifacts (not a release)
-        run: |
-          set -euo pipefail
-          out="$RUNNER_TEMP/ort-scanner-qualification"
-          mkdir "$RUNNER_TEMP/scanner-dev" "$RUNNER_TEMP/sdk-dev"
-          cp "$out/package/replay-target/aarch64-unknown-linux-gnu/release/essentia-analyser" "$RUNNER_TEMP/scanner-dev/"
-          cp "$out/package/ort-arm64-rust-sdk-candidate.tar.gz" "$RUNNER_TEMP/sdk-dev/"
-          cp -r "$out/package/candidate/source-notices" "$RUNNER_TEMP/scanner-dev/"
-          cp "$out/package/candidate/sdk-manifest.json" "$RUNNER_TEMP/scanner-dev/"
-          cd "$RUNNER_TEMP/scanner-dev"
-          echo "3ed24311fa9cbcd0a1d3f5bb4ede5e9c6872971cf4a6848000be12b820b855fd  essentia-analyser" | sha256sum -c -
-          sha256sum essentia-analyser > SHA256SUMS
-          cd "$RUNNER_TEMP/sdk-dev"
-          sha256sum ort-arm64-rust-sdk-candidate.tar.gz > SHA256SUMS
-      - uses: actions/upload-artifact@v4
-        with:
-          name: arm64-scanner-development
-          path: ${{ runner.temp }}/scanner-dev/
-          retention-days: 14
-          if-no-files-found: error
-      - uses: actions/upload-artifact@v4
-        with:
-          name: arm64-sdk-development
-          path: ${{ runner.temp }}/sdk-dev/
-          retention-days: 30
-          if-no-files-found: error
+      # Compile and qualify only. No binary/SDK artifact publication until the
+      # full native AND Rust distribution review has been explicitly approved.
+      # An earlier run uploaded developer artifacts; that is not a release gate.
