@@ -56,6 +56,16 @@ class Contract(unittest.TestCase):
         blob = hashlib.sha1(b"blob "+str(len(data)).encode()+b"\0"+data).hexdigest()
         self.assertEqual(blob, "36b7cd93cdfbac762f5be4c6ce276df2ea6305c2")
 
+    def test_unapproved_binary_uploads_remain_disabled(self):
+        # A GitHub Actions artifact in a public repo is still downloadable;
+        # calling it a development artifact does not clear licence obligations.
+        request = json.loads((ROOT / ".github/scanner-qualification-request.json").read_text())
+        workflow = (ROOT / ".github/workflows/arm64-rust-qualification.yml").read_text()
+        self.assertIs(request["publish_binaries"], False)
+        self.assertNotIn("actions/upload-artifact@", workflow)
+        self.assertNotIn("gh release create", workflow)
+        self.assertNotIn("softprops/action-gh-release", workflow)
+
     def test_release_policy(self):
         cache = dict(b.DEFINES, CMAKE_BUILD_TYPE="Release",
                      CMAKE_C_FLAGS_RELEASE="-O3 -DNDEBUG", CMAKE_CXX_FLAGS_RELEASE="-O3 -DNDEBUG")
