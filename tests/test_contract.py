@@ -29,10 +29,16 @@ class Contract(unittest.TestCase):
             (source / "nested").mkdir()
             (source / "nested" / "COPYING.MPL2").write_text("fixture nested licence")
             (source / "nested" / "unrelated.bin").write_bytes(b"not a notice")
+            (source / "LICENSES").mkdir()
+            (source / "LICENSES" / "Apache-2.0.txt").write_text("fixture licence directory")
+            (source / "LICENSES" / "BSD-3-Clause.txt").write_text("fixture BSD licence")
+            (source / "nested" / "file.png.license").write_text("fixture REUSE notice")
             dest = root / "package"
             records = pkg.notices(source, dest)
             self.assertEqual({r["path"] for r in records},
-                             {"LICENSE", "ThirdPartyNotices.txt", "nested/COPYING.MPL2"})
+                             {"LICENSE", "ThirdPartyNotices.txt", "nested/COPYING.MPL2",
+                              "LICENSES/Apache-2.0.txt", "LICENSES/BSD-3-Clause.txt",
+                              "nested/file.png.license"})
             archive = root / "candidate.tar.gz"
             pkg.archive_tree(dest, archive)
             unpacked = root / "unpacked"
@@ -43,6 +49,12 @@ class Contract(unittest.TestCase):
             self.assertFalse((unpacked / "nested" / "unrelated.bin").exists())
             with self.assertRaises(RuntimeError):
                 pkg.copy_checked(source / "LICENSE", root / "wrong", "0" * 64)
+
+    def test_boost_notice_pin(self):
+        import hashlib
+        data = (ROOT / "third-party/boost/LICENSE_1_0.txt").read_bytes()
+        blob = hashlib.sha1(b"blob "+str(len(data)).encode()+b"\0"+data).hexdigest()
+        self.assertEqual(blob, "36b7cd93cdfbac762f5be4c6ce276df2ea6305c2")
 
     def test_release_policy(self):
         cache = dict(b.DEFINES, CMAKE_BUILD_TYPE="Release",
