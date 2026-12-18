@@ -63,12 +63,14 @@ def notices(root, dest):
     for parent, dirs, names in os.walk(root, followlinks=False):
         dirs[:] = sorted(d for d in dirs if d != ".git" and not (Path(parent)/d).is_symlink())
         for name in sorted(names):
-            if not NOTICE.fullmatch(name):
-                continue
             path = Path(parent)/name
+            rel = path.relative_to(root)
+            if not (NOTICE.fullmatch(name) or name.lower().endswith(".license") or
+                    (any(part.lower() == "licenses" for part in rel.parts[:-1]) and
+                     path.suffix.lower() in (".txt", ".md"))):
+                continue
             if not path.is_file() or path.is_symlink():
                 continue
-            rel = path.relative_to(root)
             item = copy_checked(path, dest/rel)
             result.append({"path":rel.as_posix(), **item})
     return result
@@ -84,13 +86,14 @@ def source_evidence(source, native, dest):
     deps = sorted((release/"_deps").glob("*-src"))
     # Ninja's dependency log records the headers seen by compiled translation
     # units. This is conservative build-level evidence, not final object membership.
+    configured = set()
     used = set()
     commands = json.loads((release/"compile_commands.json").read_text())
     for row in commands:
         p = Path(row["file"])
         if not p.is_absolute():
             p = Path(row["directory"])/p
-        used.add(p.resolve())
+        configured.add(p.resolve())
     for line in capture("ninja","-t","deps",cwd=release).splitlines():
         if line.startswith("    ") and line.strip():
             used.add((release/line.strip()).resolve())
@@ -100,17 +103,61 @@ def source_evidence(source, native, dest):
             continue
         name = tree.name.removesuffix("-src")
         pin = dependencies.get(aliases.get(name,name))
-        files = [p for p in used if p.is_relative_to(tree)]
+        files = sorted(p for p in used if p.is_relative_to(tree))
+        configured_files = sorted(p for p in configured if p.is_relative_to(tree))
         existing = any(tree.iterdir())
         records = notices(tree, dest/"dependencies"/name)
+        if name == "mp11" and not any(x["path"] == "LICENSE_1_0.txt" for x in records):
+            # Standalone Mp11 1.82.0 omits the text referenced by its headers.
+            # Exact matching Boost superproject licence, preserved verbatim.
+            license_path = Path(__file__).resolve().parents[1]/"third-party/boost/LICENSE_1_0.txt"
+            data = license_path.read_bytes()
+            blob = hashlib.sha1(b"blob "+str(len(data)).encode()+b"\0"+data).hexdigest()
+            require(blob == "36b7cd93cdfbac762f5be4c6ce276df2ea6305c2",
+                    "Unexpected Boost licence text")
+            item = copy_checked(license_path,dest/"dependencies/mp11/LICENSE_1_0.txt")
+            records.append({"path":"LICENSE_1_0.txt",**item,
+                            "origin":"https://github.com/boostorg/boost/blob/boost-1.82.0/LICENSE_1_0.txt",
+                            "git_blob_sha1":blob})
+        if name == "kleidiai":
+            require({"LICENSES/Apache-2.0.txt","LICENSES/BSD-3-Clause.txt"}.issubset(
+                    x["path"] for x in records), "Missing KleidiAI licence texts")
+        if files or configured_files:
+            require(pin is not None and records, "Missing source pin or licence evidence: "+name)
+        # Exact relative paths and content digests for existing build-observed
+        # files. Configured-but-unbuilt translation units remain separate.
+        inputs = [{"path":p.relative_to(tree).as_posix(),"sha256":sha(p)}
+                  for p in files if p.is_file()]
+        write(dest/"dependencies"/name/"compiler-inputs.json",{
+            "observed_ninja_dependencies":inputs,
+            "configured_translation_units":[p.relative_to(tree).as_posix() for p in configured_files]})
         rows.append({"tree":tree.name,"source_pin":pin,"nonempty":existing,
-                     "observed_compiler_inputs":len(files),
+                     "observed_compiler_inputs":len(inputs),
+                     "configured_translation_units":len(configured_files),
                      "notice_count":len(records),"notices":records})
     ort_notices = notices(source, dest/"onnxruntime")
     require(any(x["path"]=="LICENSE" for x in ort_notices) and
             any(x["path"]=="ThirdPartyNotices.txt" for x in ort_notices),
             "Missing root ORT notices")
     shutil.copyfile(source/"cmake/deps.txt",dest/"deps.txt")
+    # Give recipients exact upstream source locations, not just licence names.
+    # This draft must still be reviewed against actual source modifications
+    # and availability before any binary distribution.
+    lines = ["# Corresponding upstream source locations (candidate, not release)",
+             "", "Third-party code retains its own licence; see the notice files.",
+             "Source availability must be confirmed before distribution.",
+             "", "ONNX Runtime: https://github.com/microsoft/onnxruntime/tree/"+
+             capture("git","rev-parse","HEAD",cwd=source), "",
+             "Dependency archives and upstream SHA1 pins:"]
+    for row in rows:
+        if row["source_pin"]:
+            pin = row["source_pin"]
+            lines.append("- "+row["tree"]+": "+pin["url"]+" (SHA1 "+pin["upstream_sha1"]+")")
+    lines += ["", "Eigen contains MPL-2.0-covered files. Recipients must be informed",
+              "how to obtain the exact applicable Source Code Form under MPL-2.0.",
+              "The pinned upstream archive and build-input digests are review evidence;",
+              "they do not certify that all source-availability obligations are fulfilled."]
+    (dest/"SOURCE-AVAILABILITY.md").write_text("\n".join(lines)+"\n")
     return {"ort_commit":capture("git","rev-parse","HEAD",cwd=source),
             "submodules":capture("git","submodule","status","--recursive",cwd=source).splitlines(),
             "upstream_manifest_sha256":sha(dest/"deps.txt"),
